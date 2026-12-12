@@ -4,7 +4,7 @@ metadata:
   name: datum
   labels:
     app.kubernetes.io/name: datum
-automountServiceAccountToken: false
+automountServiceAccountToken: true
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,7 +31,7 @@ spec:
         app.kubernetes.io/name: datum
     spec:
       serviceAccountName: datum
-      automountServiceAccountToken: false
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -44,6 +44,11 @@ spec:
         - name: datum
           image: registry.ankra.cloud/org-ebd4ef7e-c8d3-408e-b539-7a6443df77a0/datum:${{ ankra.image_tag }}
           imagePullPolicy: IfNotPresent
+          args:
+            - controller-manager
+            - --health-probe-bind-address=:8080
+            - --leader-elect=false
+            - --feature-gates=UnifiedOrganizations=true
           securityContext:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
@@ -54,7 +59,7 @@ spec:
                 - ALL
           ports:
             - name: http
-              containerPort: 8081
+              containerPort: 8080
               protocol: TCP
           env:
             - name: ANKRA_RELEASE
@@ -63,19 +68,22 @@ spec:
             - name: tmp
               mountPath: /tmp
           startupProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: http
             failureThreshold: 30
             periodSeconds: 2
             timeoutSeconds: 3
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: http
             failureThreshold: 5
             periodSeconds: 10
             timeoutSeconds: 3
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /readyz
               port: http
             periodSeconds: 5
             timeoutSeconds: 3
